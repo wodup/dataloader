@@ -396,8 +396,9 @@ if Code.ensure_loaded?(Ecto) do
           )
 
         results =
-          Map.merge(source.results, results, fn _, {:ok, v1}, {:ok, v2} ->
-            {:ok, Map.merge(v1, v2)}
+          Map.merge(source.results, results, fn
+            _, {:ok, v1}, {:ok, v2} -> {:ok, Map.merge(v1, v2)}
+            _, _previous, current -> current
           end)
 
         %{source | results: results, batches: %{}}
@@ -519,7 +520,12 @@ if Code.ensure_loaded?(Ecto) do
             |> :erlang.term_to_iovec()
             |> :erlang.md5()
           else
-            Enum.map(primary_keys, &Map.get(record, &1))
+            Enum.map(primary_keys, fn key ->
+              case Map.get(record, key) do
+                nil -> raise "Key #{inspect(key)} is nil for record #{inspect(record)}."
+                value -> value
+              end
+            end)
           end
 
         queryable = chase_down_queryable([assoc_field], schema)
